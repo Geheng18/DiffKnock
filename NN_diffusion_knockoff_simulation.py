@@ -1477,16 +1477,6 @@ def generate_tpm_rnaseq_data(n_samples=1000, p_genes=50, s_causal=5,
         X = np.tanh(X) + 0.2 * X  # non-elliptical
         X = _zscore(X)
 
-    elif outcome_type == "spike_slab":
-        # Discrete-continuous mixture with many exact zeros (hard for AE+Gaussian noise)
-        slab = np.exp(rng.normal(0, 1.0, size=(n_samples, p_genes)))  # positive slab
-        spike = (rng.random((n_samples, p_genes)) < 0.45)             # many zeros
-        X = slab
-        X[spike] = 0.0
-        # mild global coupling and noise
-        X += 0.05 * rng.standard_t(df=3, size=X.shape)
-        X = _zscore(X)
-
     elif outcome_type == "nonlinear_dag":
         # Nonlinear propagation through a sparse DAG (conditional structure)
         A = rng.uniform(0, 1, size=(p_genes, p_genes))
@@ -1496,55 +1486,6 @@ def generate_tpm_rnaseq_data(n_samples=1000, p_genes=50, s_causal=5,
         X = rng.normal(size=(n_samples, p_genes))
         for _ in range(4):
             X = np.tanh(X @ A.T) + 0.15 * rng.standard_t(df=4, size=(n_samples, p_genes))
-        X = _zscore(X)
-
-    elif outcome_type == "switching_ar":
-        # Regime switching AR with jumps (multimodal + nonstationary)
-        X = np.zeros((n_samples, p_genes))
-        state = rng.normal(size=p_genes)
-
-        for i in range(n_samples):
-            state = 0.75 * state + 0.25 * np.tanh(state) + rng.normal(0, 0.4, size=p_genes)
-            if rng.random() < 0.08:
-                state += rng.normal(0, 3.0, size=p_genes)  # jump
-            X[i] = state
-
-        X = _zscore(X)
-
-    elif outcome_type == "phase_coupled":
-        # Multiscale frequency with nonlinear phase coupling
-        t = rng.uniform(0, 1, size=(n_samples, 1))
-        freqs = np.array([1.0, 3.0, 7.0, 15.0])
-        phases = rng.uniform(0, 2*np.pi, size=(n_samples, len(freqs)))
-
-        base = np.zeros((n_samples, 1))
-        for i, f in enumerate(freqs):
-            base += np.sin(2*np.pi*f*t + phases[:, i:i+1])
-
-        base2 = np.cos(2*np.pi*5*t + 0.6 * base)  # coupling
-        W = rng.normal(size=(2, p_genes))
-        lat = np.concatenate([base, base2], axis=1)
-        X = lat @ W + 0.35 * rng.normal(size=(n_samples, p_genes))
-        X = _zscore(X)
-
-    elif outcome_type == "hetero_mixture":
-        # Conditional heteroskedastic mixture (AE residual breaks, Gaussian mismatch)
-        g = rng.normal(size=(n_samples, 1))
-        gate = (g[:, 0] > np.quantile(g[:, 0], 0.55))
-
-        X = rng.normal(size=(n_samples, p_genes))
-        X[~gate] = 0.7 * X[~gate] + rng.normal(0, 0.3, size=(np.sum(~gate), p_genes))
-        X[gate] = 1.6 * X[gate] + rng.normal(0, 1.2, size=(np.sum(gate), p_genes)) + 1.5
-
-        X = np.sign(X) * np.log1p(np.abs(X))
-        X = _zscore(X)
-
-    else:
-        # Generic non-Gaussian fallback (still harder than plain Gaussian)
-        X = rng.normal(size=(n_samples, p_genes))
-        mix = rng.random(n_samples) < 0.35
-        X[mix] = 1.3 * X[mix] + rng.normal(0, 1.0, size=(mix.sum(), p_genes)) + 0.9
-        X = np.sign(X) * np.sqrt(np.abs(X) + 1e-8)
         X = _zscore(X)
 
     # =========================
@@ -1854,7 +1795,7 @@ def run_multiple_simulations_comparison(n_simulations=50):
     """
     print("\n=== Comparing 4 Knockoff Generators x 2 Statistics Across Outcome Types ===")
 
-    outcome_scenarios = ["mix_manifold","tail_dependence","spike_slab","nonlinear_dag","switching_ar"]
+    outcome_scenarios = ["mix_manifold","tail_dependence","nonlinear_dag"]
     signal_amplitudes = np.linspace(0.5, 8, 10)
 
     # Metadata
