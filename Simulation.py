@@ -2199,7 +2199,7 @@ if __name__ == "__main__":
     print("FINAL COMPREHENSIVE SUMMARY")
     print("="*70)
 
-    outcome_scenarios = ["mix_manifold","tail_dependence","spike_slab","nonlinear_dag","switching_ar"]
+    outcome_scenarios = ["mix_manifold","tail_dependence","nonlinear_dag"]
     methods = [
         'diffusion_gradient','diffusion_filter',
         'gaussian_gradient','gaussian_filter',
